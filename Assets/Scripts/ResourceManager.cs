@@ -200,6 +200,21 @@ public class ResourceManager : MonoBehaviour
         ResourceUI.Instance?.RefreshPopulation(currentPopulation, maxPopulation);
     }
 
+    public void AddMaxPopulation(int delta)
+    {
+        NetworkedPlayer np = NetworkedPlayer.LocalInstance;
+        if (np != null && NetworkServer.active)
+        {
+            np.AddMaxPopulation(delta);
+            maxPopulation = np.MaxPopulation;
+        }
+        else
+        {
+            maxPopulation = Mathf.Clamp(maxPopulation + delta, 10, 200);
+        }
+        ResourceUI.Instance?.RefreshPopulation(currentPopulation, maxPopulation);
+    }
+
     // ─── Properties ──────────────────────────────────────────────────────
     public int Food => (NetworkedPlayer.LocalInstance != null) ? NetworkedPlayer.LocalInstance.Food : food;
     public int Wood => (NetworkedPlayer.LocalInstance != null) ? NetworkedPlayer.LocalInstance.Wood : wood;

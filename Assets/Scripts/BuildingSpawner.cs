@@ -12,7 +12,15 @@ public class BuildingSpawner : MonoBehaviour
 
     [Header("Starting Units")]
     [SerializeField] private GameObject villagerPrefab;
-    [SerializeField] private int startingVillagerCount = 3;
+    [SerializeField] private GameObject scoutPrefab;
+    [SerializeField] private int startingVillagerCount = 4;
+
+    [Header("Medieval Courtyard Props (Blender-crafted, non-blocking)")]
+    [SerializeField] private GameObject villageWellPrefab;
+    [SerializeField] private GameObject torchBrazierPrefab;
+    [SerializeField] private GameObject supplyCartPrefab;
+    [SerializeField] private GameObject campfirePrefab;
+    [SerializeField] private GameObject rallyBannerPrefab;
 
     [Header("Offsets from spawn point")]
     [SerializeField] private float homeSiteOffset = -8f;
@@ -140,6 +148,8 @@ public class BuildingSpawner : MonoBehaviour
             SpawnBuildingLocal(homeSitePrefab, homeSitePos, rot, buildingLayer, playerIdx);
             SpawnBuildingLocal(barracksPrefab, barracksPos, rot, buildingLayer, playerIdx);
             SpawnStartingVillagers(homeSitePos, toCenter, side, playerIdx, null, true);
+            SpawnStartingScout(homeSitePos, toCenter, side, playerIdx, null, true);
+            SpawnBaseCourtyardProps(homeSitePos, barracksPos, toCenter, side, playerIdx);
             if (playerIdx == PlayerColorManager.LocalPlayerIndex || playerIdx == playerIndex)
             {
                 FindObjectOfType<RTSCamera>()?.SetCameraPosition(playerIdx);
@@ -150,6 +160,8 @@ public class BuildingSpawner : MonoBehaviour
             SpawnBuilding(homeSitePrefab, homeSitePos, rot, buildingLayer, playerIdx, conn);
             SpawnBuilding(barracksPrefab, barracksPos, rot, buildingLayer, playerIdx, conn);
             SpawnStartingVillagers(homeSitePos, toCenter, side, playerIdx, conn, false);
+            SpawnStartingScout(homeSitePos, toCenter, side, playerIdx, conn, false);
+            SpawnBaseCourtyardProps(homeSitePos, barracksPos, toCenter, side, playerIdx);
         }
     }
 
@@ -179,15 +191,16 @@ public class BuildingSpawner : MonoBehaviour
         }
         if (vPrefab == null) return;
 
-        // Arrange starting villagers neatly in front of the Town Center (3.5m offset facing map center)
-        float villagerSpacing = 1.3f;
-        float startOffset = -(startingVillagerCount - 1) * 0.5f * villagerSpacing;
-        Quaternion villagerRot = Quaternion.LookRotation(toCenter);
-
-        for (int i = 0; i < startingVillagerCount; i++)
+        // Arrange starting villagers in a natural Age of Empires semicircle arc facing the frontier
+        int vCount = Mathf.Max(startingVillagerCount, 4);
+        for (int i = 0; i < vCount; i++)
         {
-            Vector3 offset = toCenter * 3.5f + side * (startOffset + i * villagerSpacing);
-            Vector3 vPos = homeSitePos + offset;
+            float t = vCount > 1 ? (float)i / (vCount - 1) : 0.5f;
+            float angleDeg = Mathf.Lerp(-48f, 48f, t);
+            Vector3 arcDir = Quaternion.Euler(0f, angleDeg, 0f) * toCenter;
+            float dist = 4.2f + (i % 2) * 0.45f;
+            Vector3 vPos = homeSitePos + arcDir * dist;
+            Quaternion villagerRot = Quaternion.LookRotation(arcDir);
 
             if (MapBoundary.Instance != null) vPos = MapBoundary.Instance.Clamp(vPos);
             if (UnityEngine.AI.NavMesh.SamplePosition(vPos, out UnityEngine.AI.NavMeshHit hit, 10f, UnityEngine.AI.NavMesh.AllAreas))
@@ -221,6 +234,88 @@ public class BuildingSpawner : MonoBehaviour
                 NetworkServer.Spawn(vGo, conn);
             }
         }
+    }
+
+    private void SpawnStartingScout(Vector3 homeSitePos, Vector3 toCenter, Vector3 side, int ownerIndex, NetworkConnectionToClient conn, bool local)
+    {
+        GameObject sPrefab = scoutPrefab;
+        if (sPrefab == null)
+        {
+            GameObject[] all = Resources.FindObjectsOfTypeAll<GameObject>();
+            foreach (var go in all)
+            {
+                if (go != null && !go.scene.IsValid() && (go.name.Equals("Cavarly", System.StringComparison.OrdinalIgnoreCase) || go.name.Equals("Cavalry", System.StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (go.GetComponent<Unit>() != null) { sPrefab = go; break; }
+                }
+            }
+        }
+        if (sPrefab == null) return;
+
+        Vector3 sPos = homeSitePos + toCenter * 7.2f - side * 2.2f;
+        if (MapBoundary.Instance != null) sPos = MapBoundary.Instance.Clamp(sPos);
+        if (UnityEngine.AI.NavMesh.SamplePosition(sPos, out UnityEngine.AI.NavMeshHit hit, 10f, UnityEngine.AI.NavMesh.AllAreas))
+            sPos = hit.position;
+        else if (Physics.Raycast(new Vector3(sPos.x, sPos.y + 200f, sPos.z), Vector3.down, out RaycastHit gHit, 400f))
+            sPos.y = gHit.point.y;
+
+        GameObject sGo = Instantiate(sPrefab, sPos, Quaternion.LookRotation(toCenter));
+        sGo.name = $"ScoutCavalry_P{ownerIndex}";
+        if (sGo.TryGetComponent(out Unit u))
+            u.SetOwner(ownerIndex);
+
+        NetworkedPlayer owner = NetworkedPlayer.Get(ownerIndex);
+        if (owner != null) owner.AddPopulation(1);
+        else if (ownerIndex == PlayerColorManager.LocalPlayerIndex) ResourceManager.Instance?.AddPopulation(1);
+        else if (EnemyAI.Instance != null && ownerIndex == EnemyAI.Instance.enemyPlayerId) EnemyAI.Instance.AddPopulation(1);
+
+        if (!local && NetworkServer.active)
+            NetworkServer.Spawn(sGo, conn);
+    }
+
+    private void SpawnBaseCourtyardProps(Vector3 homeSitePos, Vector3 barracksPos, Vector3 toCenter, Vector3 side, int ownerIndex)
+    {
+        GameObject propRoot = new GameObject($"BaseCourtyardProps_P{ownerIndex}");
+        Quaternion baseRot = Quaternion.LookRotation(toCenter);
+
+        void PlaceProp(GameObject prefab, Vector3 worldPos, float yawOffset, float scaleMult, bool tintBanner = false)
+        {
+            if (prefab == null) return;
+            if (Terrain.activeTerrain != null)
+                worldPos.y = Terrain.activeTerrain.SampleHeight(worldPos) + Terrain.activeTerrain.transform.position.y;
+            else if (Physics.Raycast(new Vector3(worldPos.x, 200f, worldPos.z), Vector3.down, out RaycastHit h, 400f))
+                worldPos.y = h.point.y;
+
+            GameObject go = Instantiate(prefab, worldPos, baseRot * Quaternion.Euler(0f, yawOffset, 0f), propRoot.transform);
+            go.transform.localScale *= scaleMult;
+            // Keep decorative props non-blocking for units & raycasts
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
+
+            if (tintBanner && PlayerColorManager.Instance != null)
+            {
+                Color pCol = PlayerColorManager.Instance.GetColor(ownerIndex);
+                foreach (var r in go.GetComponentsInChildren<Renderer>())
+                {
+                    foreach (var m in r.materials)
+                    {
+                        if (m != null && m.name.IndexOf("Cloth", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                            m.color = pCol;
+                    }
+                }
+            }
+        }
+
+        // Village Well beside Town Center
+        PlaceProp(villageWellPrefab, homeSitePos - side * 4.8f + toCenter * 1.4f, 25f, 0.88f);
+        // Twin flickering Torch Braziers flanking Town Center entrance
+        PlaceProp(torchBrazierPrefab, homeSitePos + toCenter * 3.6f - side * 2.6f, 0f, 0.85f);
+        PlaceProp(torchBrazierPrefab, homeSitePos + toCenter * 3.6f + side * 2.6f, 0f, 0.85f);
+        // Supply Cart loaded with barrels & grain sacks
+        PlaceProp(supplyCartPrefab, homeSitePos - side * 4.2f - toCenter * 2.4f, -35f, 0.92f);
+        // Heraldic Kingdom Banner next to Town Center
+        PlaceProp(rallyBannerPrefab, homeSitePos + side * 4.1f + toCenter * 1.8f, 12f, 1.05f, tintBanner: true);
+        // Warm crackling Campfire beside Barracks
+        PlaceProp(campfirePrefab, barracksPos + toCenter * 3.6f - side * 1.8f, 0f, 0.95f);
     }
 
     private void SpawnStartingVillagers(Vector3 homeSitePos, int ownerIndex, NetworkConnectionToClient conn, bool local)

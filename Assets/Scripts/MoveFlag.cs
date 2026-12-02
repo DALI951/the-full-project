@@ -35,10 +35,11 @@ public class MoveFlag : MonoBehaviour
             activeFlags.Clear();
         }
 
-        // Place flag base cleanly on terrain/surface (slight 0.02f offset to prevent ground z-fighting)
+        // Place flag base cleanly on terrain/surface + fire animated AoE4 command ground ripple ring
         GameObject flag = Instantiate(flagPrefab, position + Vector3.up * 0.02f, Quaternion.identity);
         if (flagAutoDestroyTime > 0f) Destroy(flag, flagAutoDestroyTime);
         activeFlags.Add(flag);
+        AoERtsJuice.Instance?.SpawnOrderRipple(position, MinAgePalette.EmeraldSelect, 1.85f, 0.55f);
     }
 
     /// <summary>Show rally point flag for buildings.</summary>

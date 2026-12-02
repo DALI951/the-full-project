@@ -1,0 +1,104 @@
+name: Build Windows x64 & FitGirl-Style Release Installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to publish (e.g. v1.0.1). Leave blank for artifact-only build.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-and-installer:
+    name: Build MinAge (Win64) + Mirror Net Test + Inno Setup Repack
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Check Unity license secret
+        id: check_license
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.UNITY_LICENSE }}")) {
+            Write-Warning "UNITY_LICENSE secret is not configured in GitHub Repository Settings -> Secrets and variables -> Actions."
+            Write-Warning "Add UNITY_LICENSE (and optionally UNITY_EMAIL / UNITY_PASSWORD) to enable cloud Unity builds."
+            "has_license=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "has_license=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Cache Unity Library
+        if: steps.check_license.outputs.has_license == 'true'
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Win64-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Win64-
+
+      - name: Build Windows x64 Standalone via Unity 2022.3.62f2
+        if: steps.check_license.outputs.has_license == 'true'
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 2022.3.62f2
+          targetPlatform: StandaloneWindows64
+          buildName: MinAge
+          buildsPath: Builds/Win64
+          buildMethod: MinAgeBuildPipeline.BuildWindows64CLI
+
+      - name: Run Automated 2-Process Mirror Multiplayer Proof Test
+        if: steps.check_license.outputs.has_license == 'true'
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "Builds/Win64/MinAge.exe"
+          $hostProc = Start-Process -FilePath $exe -ArgumentList "-batchmode","-nographics","-autotest-host","-logFile","net_host.log" -PassThru
+          $clientProc = Start-Process -FilePath $exe -ArgumentList "-batchmode","-nographics","-autotest-client","-logFile","net_client.log" -PassThru
+          $hostProc | Wait-Process -Timeout 90
+          $clientProc | Wait-Process -Timeout 90
+          Get-Content "Builds/Win64/Tools/net_test_host.json"
+          Get-Content "Builds/Win64/Tools/net_test_client.json"
+          if ($hostProc.ExitCode -ne 0 -or $clientProc.ExitCode -ne 0) {
+            throw "Mirror multiplayer verification failed! Host=$($hostProc.ExitCode) Client=$($clientProc.ExitCode)"
+          }
+
+      - name: Compile FitGirl-Style MinAge_Setup.exe with Inno Setup
+        if: steps.check_license.outputs.has_license == 'true'
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = (Get-Command iscc -ErrorAction Stop).Source }
+          & $iscc "Installer\MinAgeSetup.iss"
+          Get-Item "Builds\Installer\MinAge_Setup.exe"
+
+      - name: Upload Installer Artifact
+        if: steps.check_license.outputs.has_license == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MinAge_Setup_Windows_x64
+          path: Builds/Installer/MinAge_Setup.exe
+
+      - name: Publish GitHub Release
+        if: steps.check_license.outputs.has_license == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: "MinAge ${{ inputs.release_tag || github.ref_name }} — Age of Empires Cinema Edition"
+          body: |
+            ## MinAge — Age of Empires Cinema Edition (Windows x64)
+            Download and run **`MinAge_Setup.exe`** for the FitGirl-style LZMA2 ultra-compressed Windows installer (includes optional looped medieval setup music, Desktop/Start Menu shortcuts, and clean uninstaller).
+          files: |
+            Builds/Installer/MinAge_Setup.exe

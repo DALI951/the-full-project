@@ -235,8 +235,14 @@ public class MinimapSystem : MonoBehaviour, IPointerDownHandler, IPointerClickHa
             newPos.z = Mathf.Clamp(newPos.z, -limit, limit);
         }
 
-        RTSCamera.SkipNextFrame = true;
-        mainCamera.transform.position = newPos;
+        RTSCamera rtsCam = mainCamera.GetComponent<RTSCamera>();
+        if (rtsCam != null)
+            rtsCam.JumpToPosition(newPos);
+        else
+        {
+            RTSCamera.SkipNextFrame = true;
+            mainCamera.transform.position = newPos;
+        }
     }
 
     private void ScanExisting()
@@ -345,9 +351,18 @@ public class MinimapSystem : MonoBehaviour, IPointerDownHandler, IPointerClickHa
         return MinimapToWorld(new Vector2(normX, normY));
     }
 
+    private float nextDotRefreshTime = 0f;
+
     private void LateUpdate()
     {
         if (minimapRect == null) return;
+        // Always keep viewport frustum smooth every frame, throttle 300+ dot RectTransforms to 8 Hz
+        if (Time.unscaledTime < nextDotRefreshTime)
+        {
+            UpdateViewportRect();
+            return;
+        }
+        nextDotRefreshTime = Time.unscaledTime + 0.12f;
 
         staleDots.Clear();
         foreach (var kvp in dots)

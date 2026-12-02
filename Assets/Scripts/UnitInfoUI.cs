@@ -33,6 +33,7 @@ public class UnitInfoUI : MonoBehaviour
 
     private Unit             trackedUnit;
     private List<GameObject> typeLines = new List<GameObject>();
+    private bool             layoutApplied = false;
 
     private void Awake()
     {
@@ -41,6 +42,177 @@ public class UnitInfoUI : MonoBehaviour
         if (closeButton != null) closeButton.onClick.AddListener(Hide);
         if (panel != null) panel.SetActive(false);
         SelectionManager.RegisterBlockingPanel(panel?.GetComponent<RectTransform>());
+    }
+
+    private void Start()
+    {
+        ApplyCleanAoE4Layout();
+    }
+
+    private void ApplyCleanAoE4Layout()
+    {
+        if (layoutApplied || panel == null) return;
+        layoutApplied = true;
+
+        // Disable any legacy LayoutGroup / ContentSizeFitter on panel or singleGroup that shifts children off-screen
+        foreach (var lg in panel.GetComponents<LayoutGroup>()) lg.enabled = false;
+        foreach (var csf in panel.GetComponents<ContentSizeFitter>()) csf.enabled = false;
+
+        // Expand UnitInfoPanel cleanly to fill CenterZone with unified AoE4 gold-trimmed slate styling
+        RectTransform prt = panel.GetComponent<RectTransform>();
+        if (prt != null)
+        {
+            prt.anchorMin = Vector2.zero;
+            prt.anchorMax = Vector2.one;
+            prt.pivot = new Vector2(0.5f, 0.5f);
+            prt.offsetMin = new Vector2(6f, 6f);
+            prt.offsetMax = new Vector2(-6f, -6f);
+            prt.localScale = Vector3.one;
+        }
+        Image bg = panel.GetComponent<Image>();
+        if (bg != null) bg.color = MinAgePalette.SlateNavyBg;
+        Outline pout = panel.GetComponent<Outline>();
+        if (pout == null) pout = panel.AddComponent<Outline>();
+        pout.effectColor = MinAgePalette.RoyalGold;
+        pout.effectDistance = new Vector2(1.8f, -1.8f);
+
+        // Pin Close 'X' neatly into top-right corner so it NEVER collides with title/subtitle
+        if (closeButton != null)
+        {
+            closeButton.transform.SetParent(panel.transform, false);
+            RectTransform crt = closeButton.GetComponent<RectTransform>();
+            if (crt != null)
+            {
+                crt.anchorMin = new Vector2(1f, 1f);
+                crt.anchorMax = new Vector2(1f, 1f);
+                crt.pivot = new Vector2(1f, 1f);
+                crt.sizeDelta = new Vector2(24f, 24f);
+                crt.anchoredPosition = new Vector2(-6f, -6f);
+            }
+            Image cImg = closeButton.GetComponent<Image>();
+            if (cImg != null) cImg.color = new Color(0.50f, 0.14f, 0.14f, 0.95f);
+            TMP_Text ct = closeButton.GetComponentInChildren<TMP_Text>(true);
+            if (ct != null) { ct.text = "X"; ct.color = MinAgePalette.ParchmentText; ct.fontSize = 13f; }
+            closeButton.transform.SetAsLastSibling();
+        }
+
+        // Make singleGroup fill the panel cleanly (removing legacy LayoutGroups & offsetting)
+        if (singleGroup != null)
+        {
+            foreach (var lg in singleGroup.GetComponents<LayoutGroup>()) lg.enabled = false;
+            foreach (var csf in singleGroup.GetComponents<ContentSizeFitter>()) csf.enabled = false;
+
+            singleGroup.transform.SetParent(panel.transform, false);
+            RectTransform sgrt = singleGroup.GetComponent<RectTransform>();
+            if (sgrt != null)
+            {
+                sgrt.anchorMin = Vector2.zero;
+                sgrt.anchorMax = Vector2.one;
+                sgrt.pivot = new Vector2(0.5f, 0.5f);
+                sgrt.offsetMin = Vector2.zero;
+                sgrt.offsetMax = Vector2.zero;
+                sgrt.localScale = Vector3.one;
+            }
+
+            // Ensure crisp 116x116 Painterly Portrait Frame on the left of singleGroup
+            if (portraitDisplay == null)
+            {
+                GameObject frame = new GameObject("AoE4_UnitPortraitFrame", typeof(RectTransform), typeof(Image), typeof(Outline));
+                frame.transform.SetParent(singleGroup.transform, false);
+                RectTransform frt = frame.GetComponent<RectTransform>();
+                frt.anchorMin = new Vector2(0f, 0.5f);
+                frt.anchorMax = new Vector2(0f, 0.5f);
+                frt.pivot = new Vector2(0f, 0.5f);
+                frt.sizeDelta = new Vector2(118f, 118f);
+                frt.anchoredPosition = new Vector2(14f, 0f);
+                frame.GetComponent<Image>().color = new Color(0.06f, 0.08f, 0.12f, 1f);
+                Outline fout = frame.GetComponent<Outline>();
+                fout.effectColor = MinAgePalette.BrightGold;
+                fout.effectDistance = new Vector2(2f, -2f);
+
+                GameObject rawGo = new GameObject("PortraitRaw", typeof(RectTransform), typeof(RawImage));
+                rawGo.transform.SetParent(frame.transform, false);
+                RectTransform rrt = rawGo.GetComponent<RectTransform>();
+                rrt.anchorMin = Vector2.zero;
+                rrt.anchorMax = Vector2.one;
+                rrt.offsetMin = new Vector2(3f, 3f);
+                rrt.offsetMax = new Vector2(-3f, -3f);
+                portraitDisplay = rawGo.GetComponent<RawImage>();
+            }
+            else
+            {
+                // Reparent & anchor pre-existing portraitDisplay cleanly to left of singleGroup!
+                Transform pTarget = portraitDisplay.transform;
+                pTarget.SetParent(singleGroup.transform, false);
+                RectTransform prtImg = pTarget.GetComponent<RectTransform>();
+                if (prtImg != null)
+                {
+                    prtImg.anchorMin = new Vector2(0f, 0.5f);
+                    prtImg.anchorMax = new Vector2(0f, 0.5f);
+                    prtImg.pivot = new Vector2(0f, 0.5f);
+                    prtImg.sizeDelta = new Vector2(114f, 114f);
+                    prtImg.anchoredPosition = new Vector2(14f, 0f);
+                    prtImg.localScale = Vector3.one;
+                }
+                Outline fout = pTarget.GetComponent<Outline>();
+                if (fout == null) fout = pTarget.gameObject.AddComponent<Outline>();
+                fout.effectColor = MinAgePalette.BrightGold;
+                fout.effectDistance = new Vector2(2f, -2f);
+            }
+        }
+
+        Transform textParent = singleGroup != null ? singleGroup.transform : panel.transform;
+
+        // Lay out all unit text fields cleanly to the right of the portrait (zero clipping, zero overlap!)
+        void PlaceTopRect(TMP_Text t, float topOffset, float height, float fontSize, TextAlignmentOptions align)
+        {
+            if (t == null) return;
+            t.transform.SetParent(textParent, false);
+            RectTransform rt = t.rectTransform;
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.offsetMin = new Vector2(146f, -topOffset - height);
+            rt.offsetMax = new Vector2(-42f, -topOffset);
+            rt.localScale = Vector3.one;
+            t.fontSize = fontSize;
+            t.enableAutoSizing = false;
+            t.alignment = align;
+            t.enableWordWrapping = true;
+            t.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
+        PlaceTopRect(nameText,        14f, 26f, 18f,   TextAlignmentOptions.MidlineLeft);
+        PlaceTopRect(typeText,        40f, 20f, 12.5f, TextAlignmentOptions.MidlineLeft);
+        PlaceTopRect(playerNameText,  40f, 20f, 11.5f, TextAlignmentOptions.MidlineRight);
+        PlaceTopRect(descriptionText, 62f, 40f, 12f,   TextAlignmentOptions.TopLeft);
+        PlaceTopRect(healthText,     104f, 20f, 12f,   TextAlignmentOptions.MidlineLeft);
+
+        if (healthBarFill != null)
+        {
+            Transform barRoot = (healthBarFill.transform.parent != null && healthBarFill.transform.parent != textParent && healthBarFill.transform.parent != panel.transform)
+                ? healthBarFill.transform.parent : healthBarFill.transform;
+            barRoot.SetParent(textParent, false);
+            RectTransform brt = barRoot.GetComponent<RectTransform>();
+            if (brt != null)
+            {
+                brt.anchorMin = new Vector2(0f, 1f);
+                brt.anchorMax = new Vector2(1f, 1f);
+                brt.pivot = new Vector2(0.5f, 1f);
+                brt.offsetMin = new Vector2(146f, -138f);
+                brt.offsetMax = new Vector2(-42f, -126f);
+                brt.localScale = Vector3.one;
+            }
+            if (barRoot != healthBarFill.transform)
+            {
+                RectTransform fRt = healthBarFill.rectTransform;
+                fRt.anchorMin = Vector2.zero;
+                fRt.anchorMax = Vector2.one;
+                fRt.offsetMin = Vector2.zero;
+                fRt.offsetMax = Vector2.zero;
+            }
+            healthBarFill.color = new Color(0.28f, 0.78f, 0.34f, 1f);
+        }
     }
 
     private void Update()
@@ -95,12 +267,23 @@ public class UnitInfoUI : MonoBehaviour
 
     public void ShowUnit(Unit unit)
     {
+        ApplyCleanAoE4Layout();
         ResourceInfoUI.Instance?.Hide();
         BuildingInfoUI.Instance?.Hide();
         ResourceBuildingUI.Instance?.Hide();
         if (unit == null) return;
         trackedUnit = unit;
-        if (portraitDisplay != null) portraitDisplay.gameObject.SetActive(true);
+        if (portraitDisplay != null)
+        {
+            if (portraitDisplay.transform.parent != null)
+                portraitDisplay.transform.parent.gameObject.SetActive(true);
+            portraitDisplay.gameObject.SetActive(true);
+            string portKey = (unit is Cavalry) ? "HUD/portrait_cavalry"
+                           : (unit is Infantry) ? "HUD/portrait_infantry"
+                           : "HUD/portrait_villager";
+            Texture2D pTex = Resources.Load<Texture2D>(portKey);
+            if (pTex != null) { portraitDisplay.texture = pTex; portraitDisplay.color = Color.white; }
+        }
 
         singleGroup?.SetActive(true);
         multiGroup?.SetActive(false);
@@ -108,10 +291,16 @@ public class UnitInfoUI : MonoBehaviour
 
         var (classTitle, aoe4Desc) = GetAoE4UnitDetails(unit);
 
-        if (nameText)        nameText.text        = SanitizeName(unit.UnitName);
+        if (nameText)        nameText.text        = $"<color=#F5D36C><b>{SanitizeName(unit.UnitName)}</b></color>";
         if (playerNameText)  playerNameText.text  = "";
         if (typeText)        typeText.text        = classTitle;
-        if (descriptionText) descriptionText.text = aoe4Desc;
+        if (descriptionText)
+        {
+            descriptionText.text = (unit is Villager)
+                ? "Direct Harvester & Builder - Right-click wood, gold, berries, or deer to gather directly. Build Houses (+10 Pop) & structures on the right!"
+                : aoe4Desc;
+            descriptionText.color = MinAgePalette.ParchmentText;
+        }
 
         RefreshHealth();
         if (panel != null) panel.SetActive(true);

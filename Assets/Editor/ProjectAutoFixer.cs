@@ -24,10 +24,10 @@ public static class ProjectAutoFixer
         // Ensure AIBridgeServer is running on interactive Editor
         try { AIBridgeServer.StartServer(); } catch { }
 
-        EditorApplication.delayCall += () =>
-        {
-            FixAll();
-        };
+        // Run at most once per Editor session and NEVER clobber MinAgeCinemaBuilder's 6-biome terrain & Blender prefabs
+        if (SessionState.GetBool(SessionKey, false))
+            return;
+        SessionState.SetBool(SessionKey, true);
     }
 
     [MenuItem("Tools/Fix All Prefabs And Animators")]
@@ -35,17 +35,16 @@ public static class ProjectAutoFixer
     {
         try
         {
-            Debug.Log("[ProjectAutoFixer] Starting automated repair and scale normalization...");
+            Debug.Log("[ProjectAutoFixer] Starting automated repair and scale normalization (preserving MinAgeCinemaBuilder terrain & Blender prefabs)...");
 
-            PBRAndEnvironmentUpgrader.UpgradeMaterialsAndTerrain();
+            PBRAndEnvironmentUpgrader.ConfigurePbrTextureImporters();
+            PBRAndEnvironmentUpgrader.CreateOrUpdatePbrMaterials();
             FixCavalryAnimator();
             FixDeerAnimator();
             FixVillagerAnimator();
             FixBuildingPrefabs();
             FixUnitPrefabs();
-            FixResourcePrefabs();
             FixFlagPrefab();
-            MedievalModelBuilder.RebuildAllModels();
             NormalizePrefabScaleAndColliders();
 
             AssetDatabase.SaveAssets();

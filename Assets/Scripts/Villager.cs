@@ -174,10 +174,7 @@ public class Villager : Unit
             {
                 targetNode = null;
                 gatherSlot = -1;
-                if (carriedAmount > 0)
-                    StartReturningToBase();
-                else
-                    EnterState(VState.Idle);
+                EnterState(VState.Idle);
             }
         }
         if (targetSite == null)
@@ -501,31 +498,94 @@ public class Villager : Unit
         if (Time.time - lastActionTime >= gatherInterval)
         {
             lastActionTime = Time.time;
+            ResourceType rType = targetNode.ResourceType;
+            Vector3 nodePos = targetNode.transform.position;
             int gathered = targetNode.Gather(gatherAmount);
 
             if (gathered > 0)
             {
-                carriedAmount += gathered;
-                carriedType = targetNode.ResourceType;
+                // DIRECT SOURCE GATHERING: Credit immediately from the resource without running back and forth to Home!
+                CreditResourceDirectly(rType, gathered);
 
-                EffectManager.Instance?.PlayResourceGatherEffect(targetNode.transform.position + Vector3.up * 0.5f);
-                switch (targetNode.ResourceType)
-                {
-                    case ResourceType.Wood: AudioManager.Instance?.PlayChop(); break;
-                    case ResourceType.Gold: AudioManager.Instance?.PlayMine(); break;
-                    case ResourceType.Food: AudioManager.Instance?.PlayGather(); break;
-                }
+                if (NetworkServer.active && NetworkClient.active)
+                    RpcDirectGatherFeedback(nodePos, (int)rType, gathered);
+                else
+                    PlayDirectGatherFeedbackLocal(nodePos, rType, gathered);
 
-                if (targetNode.IsEmpty && targetNode.ResourceType == ResourceType.Wood)
+                if (targetNode.IsEmpty && rType == ResourceType.Wood)
                 {
-                    EffectManager.Instance?.PlayTreeFallEffect(targetNode.transform.position);
+                    EffectManager.Instance?.PlayTreeFallEffect(nodePos);
                 }
             }
 
-            // If carried capacity reached or resource depleted, return to base!
-            if (carriedAmount >= maxCarried || targetNode.IsEmpty)
+            if (targetNode == null || targetNode.IsEmpty)
             {
-                StartReturningToBase();
+                AutoFindNext();
+            }
+        }
+    }
+
+    private void CreditResourceDirectly(ResourceType type, int amount)
+    {
+        if (amount <= 0) return;
+
+        NetworkedPlayer owner = NetworkedPlayer.Get(OwnerPlayerId);
+        bool isLocalPlayer = OwnerPlayerId == PlayerColorManager.LocalPlayerIndex;
+
+        if (owner != null)
+        {
+            switch (type)
+            {
+                case ResourceType.Wood: owner.AddResources(0, amount, 0); break;
+                case ResourceType.Gold: owner.AddResources(0, 0, amount); break;
+                case ResourceType.Food: owner.AddResources(amount, 0, 0); break;
+            }
+        }
+        else if (isLocalPlayer)
+        {
+            switch (type)
+            {
+                case ResourceType.Wood: ResourceManager.Instance?.AddResources(0, amount, 0); break;
+                case ResourceType.Gold: ResourceManager.Instance?.AddResources(0, 0, amount); break;
+                case ResourceType.Food: ResourceManager.Instance?.AddResources(amount, 0, 0); break;
+            }
+        }
+        else
+        {
+            EnemyAI.Instance?.AddEnemyResources(
+                type == ResourceType.Food ? amount : 0,
+                type == ResourceType.Wood ? amount : 0,
+                type == ResourceType.Gold ? amount : 0);
+        }
+    }
+
+    [ClientRpc]
+    private void RpcDirectGatherFeedback(Vector3 nodePos, int typeInt, int amount)
+    {
+        PlayDirectGatherFeedbackLocal(nodePos, (ResourceType)typeInt, amount);
+    }
+
+    private void PlayDirectGatherFeedbackLocal(Vector3 nodePos, ResourceType rType, int amount)
+    {
+        bool isLocalPlayer = OwnerPlayerId == PlayerColorManager.LocalPlayerIndex;
+        if (isLocalPlayer)
+        {
+            FloatingDamageText.SpawnResource(transform.position + Vector3.up * 1.6f, rType.ToString(), amount);
+        }
+
+        Color sparkCol = rType == ResourceType.Gold
+            ? new Color(1f, 0.84f, 0.22f)
+            : (rType == ResourceType.Wood ? new Color(0.64f, 0.44f, 0.22f) : new Color(0.95f, 0.32f, 0.28f));
+        CombatAndBuildingAnimFX.Instance?.SpawnSparkBurst(nodePos + Vector3.up * 0.7f, sparkCol, 5);
+        EffectManager.Instance?.PlayResourceGatherEffect(nodePos + Vector3.up * 0.5f);
+
+        if (isLocalPlayer)
+        {
+            switch (rType)
+            {
+                case ResourceType.Wood: AudioManager.Instance?.PlayChop(); break;
+                case ResourceType.Gold: AudioManager.Instance?.PlayMine(); break;
+                case ResourceType.Food: AudioManager.Instance?.PlayGather(); break;
             }
         }
     }

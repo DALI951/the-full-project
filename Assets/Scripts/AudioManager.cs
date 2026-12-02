@@ -10,7 +10,14 @@ public class AudioManager : MonoBehaviour
     [SerializeField] private AudioClip battleMusic;
     [SerializeField] private AudioClip victoryMusic;
     [SerializeField] private AudioClip defeatMusic;
+    [SerializeField] private AudioClip ambientMeadow;
     private AudioSource musicSource;
+    private AudioSource musicCrossfadeSource;
+    private AudioSource ambientSource;
+    private float masterMusicGain = 0.55f;
+    private float masterSfxGain = 0.85f;
+    private float masterAmbientGain = 0.34f;
+    private Coroutine crossfadeRoutine;
 
     [Header("SFX")]
     [SerializeField] private AudioSource sfxSource;
@@ -42,6 +49,25 @@ public class AudioManager : MonoBehaviour
 
     private bool isInitialized = false;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void AutoBootstrap()
+    {
+        if (Instance == null)
+        {
+            AudioManager existing = FindObjectOfType<AudioManager>(true);
+            if (existing != null)
+            {
+                Instance = existing;
+            }
+            else
+            {
+                GameObject host = new GameObject("[AudioManager]");
+                Instance = host.AddComponent<AudioManager>();
+            }
+        }
+        Instance.StartMusicForActiveScene();
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -49,12 +75,29 @@ public class AudioManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         EnsureAudioSources();
         InitializeClips();
+        isInitialized = true;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedMusic;
     }
 
     private void Start()
     {
         EnsureAudioSources();
         isInitialized = true;
+        StartMusicForActiveScene();
+    }
+
+    private void OnSceneLoadedMusic(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    {
+        StartMusicForActiveScene();
+    }
+
+    private void StartMusicForActiveScene()
+    {
+        string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        if (sceneName.IndexOf("Menu", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            PlayMenuMusic();
+        else
+            PlayGameMusic();
     }
 
     private void EnsureAudioSources()
@@ -63,13 +106,32 @@ public class AudioManager : MonoBehaviour
         {
             musicSource = gameObject.AddComponent<AudioSource>();
             musicSource.loop = true;
-            musicSource.volume = 0.5f;
+            musicSource.spatialBlend = 0f;
+            musicSource.volume = masterMusicGain;
+        }
+
+        if (musicCrossfadeSource == null)
+        {
+            musicCrossfadeSource = gameObject.AddComponent<AudioSource>();
+            musicCrossfadeSource.loop = true;
+            musicCrossfadeSource.spatialBlend = 0f;
+            musicCrossfadeSource.volume = 0f;
+        }
+
+        if (ambientSource == null)
+        {
+            ambientSource = gameObject.AddComponent<AudioSource>();
+            ambientSource.loop = true;
+            ambientSource.spatialBlend = 0f;
+            ambientSource.volume = masterAmbientGain;
         }
 
         if (sfxSource == null)
         {
             sfxSource = gameObject.AddComponent<AudioSource>();
             sfxSource.loop = false;
+            sfxSource.spatialBlend = 0f;
+            sfxSource.volume = masterSfxGain;
         }
     }
 
@@ -387,7 +449,37 @@ public class AudioManager : MonoBehaviour
 
     private void InitializeClips()
     {
-        GetOrCreateClip(ref menuMusic, "MenuMusic", 220f, 330f, 2.0f, 0.25f, false);
+        // Always prefer high-craft studio orchestral WAVs in Resources/Audio/ when present
+        AudioClip LoadStudio(string name, AudioClip current)
+        {
+            AudioClip loaded = Resources.Load<AudioClip>("Audio/" + name);
+            return loaded != null ? loaded : current;
+        }
+
+        menuMusic = LoadStudio("MainMenuMusic", menuMusic);
+        gameMusic = LoadStudio("GameMusic", gameMusic);
+        battleMusic = LoadStudio("BattleMusic", battleMusic);
+        victoryMusic = LoadStudio("VictoryMusic", victoryMusic);
+        defeatMusic = LoadStudio("DefeatMusic", defeatMusic);
+        ambientMeadow = LoadStudio("AmbientMeadow", ambientMeadow);
+
+        unitSelect = LoadStudio("UnitSelect", unitSelect);
+        unitMove = LoadStudio("UnitMove", unitMove);
+        buildingComplete = LoadStudio("BuildingComplete", buildingComplete);
+        buildingDestroyed = LoadStudio("BuildingDestroyed", buildingDestroyed);
+        resourceGather = LoadStudio("ResourceGather", resourceGather);
+        uiClick = LoadStudio("UIClick", uiClick);
+        buildPlace = LoadStudio("BuildPlace", buildPlace);
+        swordHit = LoadStudio("SwordHit", swordHit);
+        unitTrain = LoadStudio("UnitTrain", unitTrain);
+        chop = LoadStudio("Chop", chop);
+        mine = LoadStudio("Mine", mine);
+        ageUpFanfare = LoadStudio("AgeUpFanfare", ageUpFanfare);
+        marketTrade = LoadStudio("MarketTrade", marketTrade);
+        bowRelease = LoadStudio("BowRelease", bowRelease);
+        arrowHit = LoadStudio("ArrowHit", arrowHit);
+
+        GetOrCreateClip(ref menuMusic, "MainMenuMusic", 220f, 330f, 2.0f, 0.25f, false);
         GetOrCreateClip(ref gameMusic, "GameMusic", 260f, 390f, 2.5f, 0.25f, false);
         GetOrCreateClip(ref battleMusic, "BattleMusic", 180f, 240f, 2.0f, 0.3f, false);
         GetOrCreateClip(ref victoryMusic, "VictoryMusic", 440f, 880f, 1.2f, 0.5f, false);
@@ -395,15 +487,15 @@ public class AudioManager : MonoBehaviour
 
         GetOrCreateClip(ref unitSelect, "UnitSelect", 440f, 660f, 0.08f, 0.35f, false);
         GetOrCreateClip(ref unitMove, "UnitMove", 330f, 495f, 0.1f, 0.35f, false);
-        GetOrCreateClip(ref unitAttack, "UnitAttack", 520f, 260f, 0.12f, 0.4f, false);
+        GetOrCreateClip(ref unitAttack, "SwordHit", 520f, 260f, 0.12f, 0.4f, false);
         GetOrCreateClip(ref unitDeath, "UnitDeath", 350f, 100f, 0.35f, 0.4f, true);
         GetOrCreateClip(ref buildingComplete, "BuildingComplete", 523f, 1046f, 0.3f, 0.4f, false);
         GetOrCreateClip(ref buildingDestroyed, "BuildingDestroyed", 120f, 40f, 0.5f, 0.6f, true);
         GetOrCreateClip(ref resourceGather, "ResourceGather", 600f, 900f, 0.08f, 0.3f, false);
         GetOrCreateClip(ref uiClick, "UIClick", 800f, 400f, 0.05f, 0.4f, false);
         GetOrCreateClip(ref uiError, "UIError", 150f, 120f, 0.25f, 0.4f, true);
-        GetOrCreateClip(ref notification, "Notification", 587f, 880f, 0.18f, 0.4f, false);
-        GetOrCreateClip(ref waveHorn, "WaveHorn", 130f, 110f, 0.8f, 0.6f, false);
+        GetOrCreateClip(ref notification, "UnitTrain", 587f, 880f, 0.18f, 0.4f, false);
+        GetOrCreateClip(ref waveHorn, "AgeUpFanfare", 130f, 110f, 0.8f, 0.6f, false);
 
         GetOrCreateClip(ref buildPlace, "BuildPlace", 200f, 80f, 0.12f, 0.5f, true);
         GetOrCreateClip(ref swordHit, "SwordHit", 900f, 200f, 0.15f, 0.5f, true);
@@ -419,8 +511,35 @@ public class AudioManager : MonoBehaviour
         GetOrCreateClip(ref arrowHit, "ArrowHit", CreateArrowHitClip);
     }
 
-    public void PlayMenuMusic() => PlayMusic(menuMusic != null ? menuMusic : GetOrCreateClip(ref menuMusic, "MenuMusic", 220f, 330f, 2.0f, 0.25f, false));
-    public void PlayGameMusic() => PlayMusic(gameMusic != null ? gameMusic : GetOrCreateClip(ref gameMusic, "GameMusic", 260f, 390f, 2.5f, 0.25f, false));
+    public void PlayMenuMusic()
+    {
+        StopAmbient();
+        PlayMusic(menuMusic != null ? menuMusic : GetOrCreateClip(ref menuMusic, "MainMenuMusic", 220f, 330f, 2.0f, 0.25f, false));
+    }
+
+    public void PlayGameMusic()
+    {
+        PlayAmbientMeadow();
+        PlayMusic(gameMusic != null ? gameMusic : GetOrCreateClip(ref gameMusic, "GameMusic", 260f, 390f, 2.5f, 0.25f, false));
+    }
+
+    public void PlayAmbientMeadow()
+    {
+        EnsureAudioSources();
+        if (ambientMeadow == null) ambientMeadow = Resources.Load<AudioClip>("Audio/AmbientMeadow");
+        if (ambientSource != null && ambientMeadow != null && (!ambientSource.isPlaying || ambientSource.clip != ambientMeadow))
+        {
+            ambientSource.clip = ambientMeadow;
+            ambientSource.volume = masterAmbientGain;
+            ambientSource.Play();
+        }
+    }
+
+    public void StopAmbient()
+    {
+        if (ambientSource != null && ambientSource.isPlaying)
+            ambientSource.Stop();
+    }
     public void PlayBattleMusic()
     {
         AudioClip clip = battleMusic != null ? battleMusic : GetOrCreateClip(ref battleMusic, "BattleMusic", 180f, 240f, 2.0f, 0.3f, false);
@@ -465,19 +584,66 @@ public class AudioManager : MonoBehaviour
     {
         EnsureAudioSources();
         if (musicSource == null || clip == null) return;
-        musicSource.clip = clip;
-        musicSource.Play();
+        if (musicSource.isPlaying && musicSource.clip == clip) return;
+
+        if (!musicSource.isPlaying || musicCrossfadeSource == null)
+        {
+            musicSource.clip = clip;
+            musicSource.volume = masterMusicGain;
+            musicSource.Play();
+            return;
+        }
+
+        if (crossfadeRoutine != null) StopCoroutine(crossfadeRoutine);
+        crossfadeRoutine = StartCoroutine(CrossfadeMusicRoutine(clip, 1.35f));
     }
 
-    private void PlaySFX(AudioClip clip)
+    private System.Collections.IEnumerator CrossfadeMusicRoutine(AudioClip nextClip, float duration)
+    {
+        musicCrossfadeSource.clip = nextClip;
+        musicCrossfadeSource.volume = 0f;
+        musicCrossfadeSource.Play();
+
+        float startVol = musicSource.volume;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            musicSource.volume = Mathf.Lerp(startVol, 0f, t);
+            musicCrossfadeSource.volume = Mathf.Lerp(0f, masterMusicGain, t);
+            yield return null;
+        }
+
+        musicSource.Stop();
+        var tmp = musicSource;
+        musicSource = musicCrossfadeSource;
+        musicCrossfadeSource = tmp;
+        musicSource.volume = masterMusicGain;
+        musicCrossfadeSource.volume = 0f;
+        crossfadeRoutine = null;
+    }
+
+    private void PlaySFX(AudioClip clip, bool varyPitch = true)
     {
         EnsureAudioSources();
         if (sfxSource == null || clip == null) return;
-        sfxSource.PlayOneShot(clip);
+        sfxSource.pitch = varyPitch ? UnityEngine.Random.Range(0.92f, 1.08f) : 1.0f;
+        sfxSource.PlayOneShot(clip, masterSfxGain);
     }
 
-    public void SetMusicVolume(float vol) { if (musicSource != null) musicSource.volume = Mathf.Clamp01(vol); }
-    public void SetSFXVolume(float vol) { if (sfxSource != null) sfxSource.volume = Mathf.Clamp01(vol); }
+    public void SetMusicVolume(float vol)
+    {
+        masterMusicGain = Mathf.Clamp01(vol);
+        if (musicSource != null) musicSource.volume = masterMusicGain;
+        if (ambientSource != null) ambientSource.volume = masterAmbientGain * Mathf.Clamp01(vol * 1.4f);
+    }
+
+    public void SetSFXVolume(float vol)
+    {
+        masterSfxGain = Mathf.Clamp01(vol);
+        if (sfxSource != null) sfxSource.volume = masterSfxGain;
+    }
 
     public bool IsInitialized => isInitialized;
 
@@ -490,6 +656,7 @@ public class AudioManager : MonoBehaviour
     /// </summary>
     private void OnDestroy()
     {
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedMusic;
         if (Instance == this) Instance = null;
     }
 }

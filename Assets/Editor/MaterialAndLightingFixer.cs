@@ -102,13 +102,19 @@ public static class MaterialAndLightingFixer
             if (mat == null) continue;
             string matName = mat.name.ToLower();
 
-            // Skip fog, ghost, selection, particle, line, ui
+            // Skip fog, ghost, selection, particle, line, ui, water, gold, relic, ember, berry
             if (matName.Contains("fog") ||
                 matName.Contains("ghost") ||
                 matName.Contains("selection") ||
                 matName.Contains("particle") ||
                 matName.Contains("line") ||
-                matName.Contains("ui"))
+                matName.Contains("ui") ||
+                matName.Contains("water") ||
+                matName.Contains("gold") ||
+                matName.Contains("relic") ||
+                matName.Contains("ember") ||
+                matName.Contains("berry") ||
+                matName.Contains("gem"))
             {
                 continue;
             }

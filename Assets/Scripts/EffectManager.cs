@@ -315,11 +315,14 @@ public class EffectManager : MonoBehaviour
     {
         if (s_ParticleMaterial == null)
         {
-            Shader shader = Shader.Find("Sprites/Default");
+            Shader shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
             if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
-            if (shader == null) shader = Shader.Find("Mobile/Particles/Additive");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader != null)
+            {
                 s_ParticleMaterial = new Material(shader);
+                s_ParticleMaterial.mainTexture = MedievalPropAtmosphere.GetSoftCircleTexture();
+            }
         }
         return s_ParticleMaterial;
     }

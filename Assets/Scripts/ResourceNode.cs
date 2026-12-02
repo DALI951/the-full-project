@@ -206,6 +206,9 @@ public class ResourceNode : MonoBehaviour
         if (depleted) return;
         depleted = true;
 
+        if (resourceType == ResourceType.Wood)
+            CombatAndBuildingAnimFX.Instance?.PlayTreeTimberFall(this);
+
         if (Mirror.NetworkServer.active)
             NetworkedPlayer.BroadcastResourceDepleted(transform.position);
 
@@ -306,6 +309,8 @@ public class ResourceNode : MonoBehaviour
     {
         if (depleted) return;
         depleted = true;
+        if (resourceType == ResourceType.Wood)
+            CombatAndBuildingAnimFX.Instance?.PlayTreeTimberFall(this);
         var col = GetComponent<Collider>();
         if (col != null) col.enabled = false;
         foreach (var c in GetComponentsInChildren<Collider>())

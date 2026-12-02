@@ -57,6 +57,12 @@ public static class AIBridgeServer
             { "POST:/logs/clear", req => { lock (_logLock) { _recentLogs.Clear(); } return "{\"status\":\"cleared\"}"; } },
             { "GET:/debug/summon", req => RunOnMainThread(() => UnitSpawnDiagnostic.RunDiagnosis()) },
             { "GET:/debug/showcase", req => RunOnMainThread(() => UnitSpawnDiagnostic.SpawnShowcase()) },
+            { "GET:/cinema/build-world", req => RunOnMainThread(() => JsonUtils.ToJson(new { status = "ok", summary = MinAgeCinemaBuilder.BuildCompleteAoEWorld() })) },
+            { "GET:/cinema/lighting", req => RunOnMainThread(() => { MinAgeCinemaBuilder.ApplyCinemaLightingAndShadows(); return JsonUtils.ToJson(new { status = "ok" }); }) },
+            { "GET:/cinema/diag", req => RunOnMainThread(() => MinAgeCinemaBuilder.GetDiagnosticsJson()) },
+            { "GET:/cinema/run-tests", req => RunOnMainThread(() => { MinAgeAutoTestRunner.StartEditorSuite(); return JsonUtils.ToJson(new { status = "started" }); }) },
+            { "GET:/cinema/test-results", req => RunOnMainThread(() => MinAgeAutoTestRunner.LastTestReportJson) },
+            { "GET:/cinema/build-windows", req => RunOnMainThread(() => JsonUtils.ToJson(new { status = "ok", summary = MinAgeBuildPipeline.BuildWindows64() })) },
             { "GET:/health", req => RunOnMainThread(() => JsonUtils.ToJson(new { status = "ok", unity = "editor", isCompiling = EditorApplication.isCompiling, compileFailed = EditorUtility.scriptCompilationFailed, isPlaying = EditorApplication.isPlaying })) }
         };
 

@@ -61,6 +61,18 @@ public class NetworkedPlayer : NetworkBehaviour
     private static readonly List<NetworkedPlayer> AllPlayers = new List<NetworkedPlayer>();
     public static List<NetworkedPlayer> AllPlayersList => AllPlayers;
 
+    private void Awake()
+    {
+        // Keep NetworkedPlayer anchored at map center so Mirror DistanceInterestManagement never clips map entities!
+        transform.position = Vector3.zero;
+    }
+
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        transform.position = Vector3.zero;
+    }
+
     public override void OnStartClient()
     {
         base.OnStartClient();
@@ -146,6 +158,13 @@ public class NetworkedPlayer : NetworkBehaviour
     [Server] public void RemovePopulation(int a)
     {
         syncPopulation = UnityEngine.Mathf.Max(0, syncPopulation - a);
+        if (isLocalPlayer)
+            ResourceUI.Instance?.RefreshPopulation(syncPopulation, syncMaxPopulation);
+    }
+
+    [Server] public void AddMaxPopulation(int delta)
+    {
+        syncMaxPopulation = UnityEngine.Mathf.Clamp(syncMaxPopulation + delta, 10, 200);
         if (isLocalPlayer)
             ResourceUI.Instance?.RefreshPopulation(syncPopulation, syncMaxPopulation);
     }

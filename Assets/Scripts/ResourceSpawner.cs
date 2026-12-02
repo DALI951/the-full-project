@@ -22,8 +22,22 @@ public class ResourceSpawner : MonoBehaviour
 {
     [Header("Prefabs")]
     [SerializeField] private GameObject treePrefab;
+    [SerializeField] private GameObject oakTreeBPrefab;
+    [SerializeField] private GameObject pineTreePrefab;
     [SerializeField] private GameObject minePrefab;
+    [SerializeField] private GameObject berryBushPrefab;
+    [SerializeField] private GameObject stoneQuarryPrefab;
+    [SerializeField] private GameObject relicShrinePrefab;
+    [SerializeField] private GameObject boulderClusterPrefab;
     [SerializeField] private GameObject animalPrefab;
+
+    // Scenic valley ponds (world XZ centers + radius) kept clear of trees/mines/deer
+    public static readonly Vector3[] ScenicPondZones = new Vector3[]
+    {
+        new Vector3(-30f, 0f, 18f),
+        new Vector3( 30f, 0f, -18f)
+    };
+    public const float ScenicPondClearRadius = 14.5f;
 
     [Header("=== AOE4 BASE CLEARING & CORRIDORS ===")]
     [Tooltip("Keep at least this distance clear around every Town Center and building.")]
@@ -153,14 +167,18 @@ public class ResourceSpawner : MonoBehaviour
         // 1. Guaranteed Balanced Starting Resources per Base (clean 14.5m inner meadow)
         SpawnBalancedStartingResources(basePositions);
 
-        // 2. Natural Forest Groves across the map (wide tactical corridors between groves)
+        // 2. Natural Multi-Species Forest Groves across the map (wide tactical corridors between groves)
         SpawnForestGroves(basePositions);
 
-        // 3. Strategic Neutral Gold Deposits (25m+ separation)
+        // 3. Strategic Neutral Gold Deposits & Stone Quarries (25m+ separation)
         SpawnStrategicGoldDeposits(basePositions);
+        SpawnStrategicStoneAndLandmarks(basePositions);
 
         // 4. Wild Deer Herds in open grasslands
         SpawnWildDeerHerds(basePositions);
+
+        // 5. Contested Central Golden Relic Shrines (iconic Age of Empires map objectives)
+        SpawnContestedRelicShrines(basePositions);
 
         if (logCoverageReport)
             Report(mapArea);
@@ -274,7 +292,106 @@ public class ResourceSpawner : MonoBehaviour
             Vector3 deerCenter = basePos + deerDir * startDeerDistance;
             deerCenter = ClampToMapWithMargin(deerCenter, 6f);
             SpawnStartingDeerHerd(deerCenter, basePos, startingDeer);
+
+            // 4. Classic AoE Starting Berry Bush Patch (6 bushes in an arc at ~12m-14m on rear-opposite flank)
+            Vector3 berryDir = (-toCenter * 0.45f - side * 0.89f).normalized;
+            Vector3 berryCenter = basePos + berryDir * 13.5f;
+            berryCenter = ClampToMapWithMargin(berryCenter, 6f);
+            SpawnStartingBerryPatch(berryCenter, basePos, 6);
         }
+    }
+
+    private GameObject PickTreeVariant(Vector3 pos)
+    {
+        float h = 0f;
+        if (Terrain.activeTerrain != null)
+            h = Terrain.activeTerrain.SampleHeight(pos);
+
+        // Pines thrive on elevated medieval hillsides; mixed oak A/B in meadows
+        if (pineTreePrefab != null && (h > 1.35f ? Random.value < 0.65f : Random.value < 0.22f))
+            return pineTreePrefab;
+        if (oakTreeBPrefab != null && Random.value < 0.44f)
+            return oakTreeBPrefab;
+        return treePrefab;
+    }
+
+    private void SpawnStartingBerryPatch(Vector3 center, Vector3 basePos, int count)
+    {
+        if (berryBushPrefab == null || count <= 0) return;
+        int spawned = 0;
+        for (int i = 0; i < count * 3 && spawned < count; i++)
+        {
+            float ang = (spawned / (float)count) * Mathf.PI * 1.45f - 0.6f;
+            float dist = (spawned == 0) ? 0f : Random.Range(1.75f, 2.85f);
+            Vector3 p = center + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist);
+            if (Vector3.Distance(p, basePos) < 10.5f) continue;
+            if (TryPlace(berryBushPrefab, p, 1.55f * 1.55f, out _))
+                spawned++;
+        }
+    }
+
+    private void SpawnStrategicStoneAndLandmarks(List<Vector3> basePositions)
+    {
+        if (stoneQuarryPrefab != null)
+        {
+            int placedQuarries = 0;
+            for (int a = 0; a < 160 && placedQuarries < 6; a++)
+            {
+                Vector3 c = new Vector3(Random.Range(-limit + 12f, limit - 12f), 0f, Random.Range(-limit + 12f, limit - 12f));
+                if (IsTooCloseToBase(c, baseClearRadius + 6f, basePositions)) continue;
+                if (IsInsideScenicPond(c)) continue;
+                if (hash.AnyWithin(c, 12f * 12f)) continue;
+                if (TryPlace(stoneQuarryPrefab, c, 4.5f * 4.5f, out _))
+                    placedQuarries++;
+            }
+        }
+
+        if (boulderClusterPrefab != null)
+        {
+            int placedRocks = 0;
+            for (int a = 0; a < 180 && placedRocks < 10; a++)
+            {
+                Vector3 c = new Vector3(Random.Range(-limit + 8f, limit - 8f), 0f, Random.Range(-limit + 8f, limit - 8f));
+                if (IsTooCloseToBase(c, baseClearRadius + 2f, basePositions)) continue;
+                if (IsInsideScenicPond(c)) continue;
+                if (hash.AnyWithin(c, 8f * 8f)) continue;
+                if (TryPlace(boulderClusterPrefab, c, 4.0f * 4.0f, out _))
+                    placedRocks++;
+            }
+        }
+    }
+
+    private void SpawnContestedRelicShrines(List<Vector3> basePositions)
+    {
+        if (relicShrinePrefab == null) return;
+        Vector3[] relicSpots = new Vector3[]
+        {
+            new Vector3(0f, 0f, 0f),
+            new Vector3(-16f, 0f, -14f),
+            new Vector3( 16f, 0f,  14f)
+        };
+        for (int i = 0; i < relicSpots.Length; i++)
+        {
+            Vector3 p = AlignToGround(relicSpots[i]);
+            if (IsTooCloseToBase(p, 16f, basePositions)) continue;
+            if (IsInsideScenicPond(p)) continue;
+            GameObject relic = Instantiate(relicShrinePrefab, p, Quaternion.Euler(0f, i * 120f, 0f));
+            relic.name = $"RelicShrine_{i + 1}";
+            hash.Add(p);
+            placed.Add(p);
+        }
+    }
+
+    public static bool IsInsideScenicPond(Vector3 p)
+    {
+        float rSqr = ScenicPondClearRadius * ScenicPondClearRadius;
+        for (int i = 0; i < ScenicPondZones.Length; i++)
+        {
+            float dx = p.x - ScenicPondZones[i].x;
+            float dz = p.z - ScenicPondZones[i].z;
+            if (dx * dx + dz * dz < rSqr) return true;
+        }
+        return false;
     }
 
     private void SpawnWoodlineCluster(Vector3 woodCenter, Vector3 basePos, int count, float radius)
@@ -285,7 +402,7 @@ public class ResourceSpawner : MonoBehaviour
         // Place center anchor tree
         if (Vector3.Distance(woodCenter, basePos) >= startInnerClearRadius)
         {
-            if (TryPlace(treePrefab, woodCenter, minTreeDistance * minTreeDistance, out _))
+            if (TryPlace(PickTreeVariant(woodCenter), woodCenter, minTreeDistance * minTreeDistance, out _))
                 spawned++;
         }
 
@@ -300,7 +417,7 @@ public class ResourceSpawner : MonoBehaviour
             if (Vector3.Distance(p, basePos) < startInnerClearRadius)
                 continue;
 
-            if (TryPlace(treePrefab, p, minTreeDistance * minTreeDistance, out _))
+            if (TryPlace(PickTreeVariant(p), p, minTreeDistance * minTreeDistance, out _))
                 spawned++;
         }
     }
@@ -432,7 +549,7 @@ public class ResourceSpawner : MonoBehaviour
             // Anchor tree
             if (!IsTooCloseToBase(center, baseClearRadius, basePositions))
             {
-                if (TryPlace(treePrefab, center, minTreeDistance * minTreeDistance, out _))
+                if (TryPlace(PickTreeVariant(center), center, minTreeDistance * minTreeDistance, out _))
                     spawned++;
             }
 
@@ -445,7 +562,7 @@ public class ResourceSpawner : MonoBehaviour
                 if (IsTooCloseToBase(p, baseClearRadius, basePositions))
                     continue;
 
-                if (TryPlace(treePrefab, p, minTreeDistance * minTreeDistance, out _))
+                if (TryPlace(PickTreeVariant(p), p, minTreeDistance * minTreeDistance, out _))
                     spawned++;
             }
         }
@@ -576,6 +693,7 @@ public class ResourceSpawner : MonoBehaviour
 
         Vector3 p = AlignToGround(want);
 
+        if (IsInsideScenicPond(p)) return false;
         if (!ClearOfBuildings(p, buildingClearance)) return false;
         if (!ClearOfNodes(p, sepSqr)) return false;
 

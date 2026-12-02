@@ -94,7 +94,11 @@ public class BuildingInfoUI : MonoBehaviour
         rt.sizeDelta = new Vector2(actionWidth, panelH);
 
         Image bg = actionsPanel.GetComponent<Image>();
-        bg.color = new Color(0.18f, 0.12f, 0.08f, 0.95f);
+        bg.color = MinAgePalette.SlateNavyBg;
+        Outline aOut = actionsPanel.GetComponent<Outline>();
+        if (aOut == null) aOut = actionsPanel.AddComponent<Outline>();
+        aOut.effectColor = MinAgePalette.RoyalGold;
+        aOut.effectDistance = new Vector2(1.6f, -1.6f);
 
         // Header
         GameObject hdrObj = new GameObject("ActionHeader", typeof(RectTransform), typeof(TextMeshProUGUI));

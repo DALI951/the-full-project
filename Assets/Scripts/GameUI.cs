@@ -189,9 +189,20 @@ public class GameUI : MonoBehaviour
             GameObject btnObj = Instantiate(spawnButtonPrefab, buttonContainer);
             spawnedButtons.Add(btnObj);
 
+            // Instant AoE4 Royal Slate-Navy & Burnished Gold button styling (zero default white flash!)
+            Image btnImg = btnObj.GetComponent<Image>();
+            if (btnImg != null) btnImg.color = AoE4HUDThemer.DeepNavyButton;
+            Outline btnOut = btnObj.GetComponent<Outline>();
+            if (btnOut == null) btnOut = btnObj.AddComponent<Outline>();
+            btnOut.effectColor = MinAgePalette.RoyalGold;
+            btnOut.effectDistance = new Vector2(1.5f, -1.5f);
+
             TMP_Text txt = btnObj.GetComponentInChildren<TMP_Text>();
             if (txt != null)
+            {
                 txt.text = $"Train\n{label}";
+                txt.color = MinAgePalette.ParchmentText;
+            }
 
             Button btn = btnObj.GetComponent<Button>();
             if (btn != null)

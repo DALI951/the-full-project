@@ -13526,7 +13526,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 2093990621}
   m_Direction: 2
   m_Value: 1
-  m_Size: 0.7666666
+  m_Size: 0.76666665
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -13838,6 +13838,8 @@ MonoBehaviour:
   - {fileID: 4115353192231945178, guid: 6046ab822cb9bfe45a663e7b81973783, type: 3}
   - {fileID: 9130041048001648441, guid: 8d7222489c51d3a4ea9904a4da04a0dc, type: 3}
   - {fileID: 8144355511935261803, guid: 927bf181179bf444c80d25ec80ca32e2, type: 3}
+  - {fileID: 8535702595283631146, guid: ae0d8e2209b638844818a79d9f61ed6b, type: 3}
+  - {fileID: 1458325983385390163, guid: c7c2c72d6b89fd04a9b1ba1dbdba31ac, type: 3}
   exceptionsDisconnect: 1
   snapshotSettings:
     bufferTimeMultiplier: 2
@@ -13866,7 +13868,7 @@ Transform:
   m_GameObject: {fileID: 1644692380}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 656.47784, y: 270.40997, z: -8.761552}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -13913,7 +13915,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8f60becab051427fbdd3c8ac9ab4712b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  visRange: 500
+  visRange: 2000
   rebuildInterval: 1
 --- !u!1 &1655220157
 GameObject:

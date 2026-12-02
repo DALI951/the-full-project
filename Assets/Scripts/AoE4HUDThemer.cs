@@ -220,6 +220,7 @@ public class AoE4HUDThemer : MonoBehaviour
 
         string victoryAnnouncement = $"ADVANCED TO {GetCurrentAgeDisplay()}!";
         ResourceBuildingUI.Instance?.ShowNotification($"<color=#E5C158><b>{victoryAnnouncement}</b></color>");
+        AoERtsJuice.Instance?.TriggerAgeUpMilestone(GetCurrentAgeDisplay());
 
         return true;
     }
@@ -381,8 +382,8 @@ public class AoE4HUDThemer : MonoBehaviour
         bannerRT.anchorMin = new Vector2(0.5f, 1f);
         bannerRT.anchorMax = new Vector2(0.5f, 1f);
         bannerRT.pivot     = new Vector2(0.5f, 1f);
-        bannerRT.sizeDelta = new Vector2(760f, 48f);
-        bannerRT.anchoredPosition = new Vector2(0f, -4f);
+        bannerRT.sizeDelta = new Vector2(560f, 42f);
+        bannerRT.anchoredPosition = new Vector2(150f, -6f);
 
         Image bannerImg = topBannerObj.GetComponent<Image>();
         bannerImg.color = RoyalSlateNavyOpaque;
@@ -401,8 +402,8 @@ public class AoE4HUDThemer : MonoBehaviour
         idleRT.anchorMin = new Vector2(0f, 0.5f);
         idleRT.anchorMax = new Vector2(0f, 0.5f);
         idleRT.pivot     = new Vector2(0f, 0.5f);
-        idleRT.sizeDelta = new Vector2(200f, 38f);
-        idleRT.anchoredPosition = new Vector2(8f, 0f);
+        idleRT.sizeDelta = new Vector2(170f, 32f);
+        idleRT.anchoredPosition = new Vector2(6f, 0f);
 
         idleVillagerImage = idleBtnObj.GetComponent<Image>();
         idleVillagerImage.color = DeepNavyButton;
@@ -458,8 +459,8 @@ public class AoE4HUDThemer : MonoBehaviour
         advRT.anchorMin = new Vector2(1f, 0.5f);
         advRT.anchorMax = new Vector2(1f, 0.5f);
         advRT.pivot     = new Vector2(1f, 0.5f);
-        advRT.sizeDelta = new Vector2(260f, 38f);
-        advRT.anchoredPosition = new Vector2(-8f, 0f);
+        advRT.sizeDelta = new Vector2(205f, 32f);
+        advRT.anchoredPosition = new Vector2(-6f, 0f);
 
         advanceAgeImage = advBtnObj.GetComponent<Image>();
         advanceAgeImage.color = DeepNavyButton;

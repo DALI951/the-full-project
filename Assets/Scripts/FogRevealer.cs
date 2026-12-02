@@ -33,6 +33,9 @@ public class FogRevealer : MonoBehaviour
 
     private void Update()
     {
+        FogOfWar fow = FogOfWar.Instance;
+        if (fow == null || !fow.ShouldTickRevealers) return;
+
         int ownerId = -1;
 
         if (cachedUnit != null)

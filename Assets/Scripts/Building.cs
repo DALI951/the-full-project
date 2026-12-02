@@ -745,6 +745,7 @@ public class Building : NetworkBehaviour
             RpcOnBuildingDamage(transform.position);
         else if (!NetworkServer.active)
         {
+            CombatAndBuildingAnimFX.Instance?.PlayBuildingHitFX(this);
             EffectManager.Instance?.PlayBuildingHitEffect(transform.position);
             ScreenShake.Instance?.LightShake();
         }
@@ -756,6 +757,7 @@ public class Building : NetworkBehaviour
     private void RpcOnBuildingDamage(Vector3 pos)
     {
         if (!isClient) return;
+        CombatAndBuildingAnimFX.Instance?.PlayBuildingHitFX(this);
         EffectManager.Instance?.PlayBuildingHitEffect(pos);
         ScreenShake.Instance?.LightShake();
     }
@@ -763,6 +765,7 @@ public class Building : NetworkBehaviour
     private void OnSyncHealthChanged(int oldVal, int newVal)
     {
         currentBuildingHealth = newVal;
+        CombatAndBuildingAnimFX.Instance?.UpdateBuildingDamageFire(this);
     }
 
     private void OnBuildingDestroyed()
@@ -771,8 +774,8 @@ public class Building : NetworkBehaviour
             RpcOnBuildingDestroyed(transform.position);
         else if (!NetworkServer.active)
         {
+            CombatAndBuildingAnimFX.Instance?.PlayBuildingCollapse(this);
             EffectManager.Instance?.PlayDeathEffect(transform.position);
-            ScreenShake.Instance?.HeavyShake();
         }
 
         EnemyAI.Instance?.OnBuildingDestroyed(this);
@@ -789,8 +792,8 @@ public class Building : NetworkBehaviour
     private void RpcOnBuildingDestroyed(Vector3 pos)
     {
         if (!isClient) return;
+        CombatAndBuildingAnimFX.Instance?.PlayBuildingCollapse(this);
         EffectManager.Instance?.PlayDeathEffect(pos);
-        ScreenShake.Instance?.HeavyShake();
     }
 
     public string            BuildingName     => buildingName;

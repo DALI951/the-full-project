@@ -81,8 +81,8 @@ public class SelectionManager : MonoBehaviour
                 return;
         }
 
-        // 1. Stop Hotkey (X or H)
-        if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.H))
+        // 1. Stop Hotkey (X only — H is Age of Empires Town Center focus!)
+        if (Input.GetKeyDown(KeyCode.X))
         {
             StopSelectedUnits();
         }
@@ -237,8 +237,14 @@ public class SelectionManager : MonoBehaviour
             newPos.z = Mathf.Clamp(newPos.z, -limit, limit);
         }
 
-        RTSCamera.SkipNextFrame = true;
-        cam.transform.position = newPos;
+        RTSCamera rtsCam = cam.GetComponent<RTSCamera>();
+        if (rtsCam != null)
+            rtsCam.JumpToPosition(newPos);
+        else
+        {
+            RTSCamera.SkipNextFrame = true;
+            cam.transform.position = newPos;
+        }
     }
 
     // ── Left Click: Unit / Building selection or ground deselect ──────────

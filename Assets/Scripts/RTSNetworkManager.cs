@@ -39,6 +39,10 @@ public class RTSNetworkManager : NetworkManager
     {
         base.Awake();
         onlineScene = "";
+        transform.position = Vector3.zero;
+        var distIm = GetComponent<Mirror.DistanceInterestManagement>();
+        if (distIm != null && distIm.visRange < 2000)
+            distIm.visRange = 2000;
     }
 
     /// <summary>

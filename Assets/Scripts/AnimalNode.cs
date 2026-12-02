@@ -137,15 +137,18 @@ public class AnimalNode : ResourceNode
 
         if (isMoving)
         {
-            transform.position = Vector3.MoveTowards(
-                transform.position, wanderTarget, moveSpeed * Time.deltaTime);
+            Vector3 next = Vector3.MoveTowards(transform.position, wanderTarget, moveSpeed * Time.deltaTime);
+            if (Terrain.activeTerrain != null)
+                next.y = Terrain.activeTerrain.SampleHeight(next) + Terrain.activeTerrain.transform.position.y;
+            transform.position = next;
 
             Vector3 direction = wanderTarget - transform.position;
             direction.y = 0;
-            
+
             if (direction.sqrMagnitude > 0.001f)
             {
-                transform.rotation = Quaternion.LookRotation(direction);
+                Quaternion targetRot = Quaternion.LookRotation(direction);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 7f * Time.deltaTime);
             }
         }
     }
@@ -159,6 +162,8 @@ public class AnimalNode : ResourceNode
         Vector3 candidate = spawnOrigin + offset;
         if (MapBoundary.Instance != null)
             candidate = MapBoundary.Instance.Clamp(candidate);
+        if (ResourceSpawner.IsInsideScenicPond(candidate))
+            candidate = spawnOrigin;
         wanderTarget = candidate;
     }
 
@@ -174,8 +179,29 @@ public class AnimalNode : ResourceNode
         base.OnKilled();
         StopMoving();
 
-        isDying = true;
-        startRotation = transform.rotation;
-        dieProgress = 0f;
+        bool hasDieTrigger = false;
+        if (animator != null && animator.runtimeAnimatorController != null)
+        {
+            foreach (var p in animator.parameters)
+            {
+                if (p.name == "Die" && p.type == AnimatorControllerParameterType.Trigger)
+                {
+                    hasDieTrigger = true;
+                    break;
+                }
+            }
+        }
+
+        if (hasDieTrigger)
+        {
+            animator.SetTrigger("Die");
+            dieComplete = true;
+        }
+        else
+        {
+            isDying = true;
+            startRotation = transform.rotation;
+            dieProgress = 0f;
+        }
     }
 }

@@ -432,14 +432,19 @@ public class Unit : NetworkBehaviour
 
     protected virtual void PerformAttack(Unit target)
     {
+        if (target == null) return;
         target.TakeDamage(attackDamage, this);
+        CombatAndBuildingAnimFX.Instance?.PlayUnitAttackSwing(transform, target.transform.position);
+        CombatAndBuildingAnimFX.Instance?.PlayUnitHitFlash(target.transform);
         AudioManager.Instance?.PlaySwordHit();
         EffectManager.Instance?.PlayHitEffect(target.transform.position + Vector3.up * 0.8f);
     }
 
     protected virtual void PerformBuildingAttack(Building target)
     {
+        if (target == null) return;
         target.TakeDamage(attackDamage);
+        CombatAndBuildingAnimFX.Instance?.PlayUnitAttackSwing(transform, target.transform.position);
         AudioManager.Instance?.PlaySwordHit();
         EffectManager.Instance?.PlayHitEffect(target.transform.position + Vector3.up * 0.8f);
     }
